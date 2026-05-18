@@ -1,0 +1,7 @@
+pyspark==3.5.0
+kafka-python==2.0.2
+pandas
+scikit-learn
+flask
+colorama
+requests

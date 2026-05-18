@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detection Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Fraud Detection System</h1>
+            <p>Real-time machine learning monitoring</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Prediction Form -->
+            <div class="card form-card">
+                <h2>Manual Transaction Check</h2>
+                <form action="/predict" method="POST">
+                    <div class="form-group">
+                        <label for="amount">Transaction Amount ($)</label>
+                        <input type="number" step="0.01" id="amount" name="amount" required placeholder="e.g. 9000">
+                    </div>
+                    <div class="form-group">
+                        <label for="frequency">Transaction Frequency (last 30 days)</label>
+                        <input type="number" id="frequency" name="frequency" required placeholder="e.g. 15">
+                    </div>
+                    <button type="submit" class="btn-predict">Predict Fraud</button>
+                </form>
+                
+                {% if result %}
+                <div class="result-box {% if result.prediction == 'FRAUD' %}fraud{% else %}safe{% endif %}">
+                    <h3>Result: {{ result.prediction }}</h3>
+                    <p>Confidence: <strong>{{ result.confidence }}</strong></p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- History Table -->
+            <div class="card history-card">
+                <h2>Recent Transactions</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Amount</th>
+                                <th>Freq</th>
+                                <th>Prediction</th>
+                                <th>Confidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            {% for item in history %}
+                            <tr class="{% if item.prediction == 'FRAUD' %}row-fraud{% else %}row-safe{% endif %}">
+                                <td>{{ item.time }}</td>
+                                <td>${{ item.amount }}</td>
+                                <td>{{ item.frequency }}</td>
+                                <td>
+                                    <span class="badge {% if item.prediction == 'FRAUD' %}badge-fraud{% else %}badge-safe{% endif %}">
+                                        {{ item.prediction }}
+                                    </span>
+                                </td>
+                                <td>{{ item.confidence }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="empty-state">No transactions yet. Submit one to see it here!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function fetchHistory() {
+            fetch('/api/history')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('history-body');
+                    if (data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No transactions yet. Submit one to see it here!</td></tr>';
+                        document.title = "Fraud Detection Dashboard";
+                        return;
+                    }
+                    
+                    let newHtml = '';
+                    data.forEach(item => {
+                        const rowClass = item.prediction === 'FRAUD' ? 'row-fraud' : 'row-safe';
+                        const badgeClass = item.prediction === 'FRAUD' ? 'badge-fraud' : 'badge-safe';
+                        newHtml += `
+                            <tr class="${rowClass}">
+                                <td>${item.time}</td>
+                                <td>$${item.amount}</td>
+                                <td>${item.frequency}</td>
+                                <td><span class="badge ${badgeClass}">${item.prediction}</span></td>
+                                <td>${item.confidence}</td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = newHtml;
+
+                    // Update the tab title based on the most recent transaction
+                    if (data[0] && data[0].prediction === 'FRAUD') {
+                        document.title = "🚨 FRAUD DETECTED - Dashboard";
+                    } else if (data[0]) {
+                        document.title = "✅ SAFE - Dashboard";
+                    }
+                })
+                .catch(error => console.error('Error fetching history:', error));
+        }
+
+        // Poll every 2 seconds
+        setInterval(fetchHistory, 2000);
+    </script>
+</body>
+</html>
